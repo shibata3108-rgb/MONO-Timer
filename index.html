@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>モノ・タイマー</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .digital-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* サークルアニメーションのスムーズ化 */
+        circle {
+            transition: stroke-dashoffset 0.1s linear;
+        }
+        /* 画面フェードイン・フェードアウト用 */
+        .screen-transition {
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-50 min-h-screen flex flex-col transition-colors duration-300 overflow-x-hidden">
+
+    <!-- ヘッダー -->
+    <header class="border-b border-slate-100 dark:border-slate-900 bg-white/80 dark:bg-slate-950/80 backdrop-blur sticky top-0 z-50 transition-colors">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-slate-900 text-white dark:bg-white dark:text-slate-950 p-2 rounded-xl shadow-sm">
+                    <i data-lucide="timer" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-none tracking-tight">Mono Timer</h1>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">洗練されたモノトーン・タイマー</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <!-- テーマ切り替えボタン -->
+                <button id="themeToggle" class="p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-500 dark:text-slate-400 transition" title="テーマ変更">
+                    <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+                    <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+                </button>
+                <!-- 音量設定 -->
+                <div class="relative group">
+                    <button id="volumeBtn" class="p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-500 dark:text-slate-400 transition" title="音量調節">
+                        <i id="volumeIcon" data-lucide="volume-2" class="w-5 h-5"></i>
+                    </button>
+                    <div class="absolute right-0 top-full mt-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 rounded-xl shadow-xl hidden group-hover:block hover:block w-48 z-50">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="volume-1" class="w-4 h-4 text-slate-400"></i>
+                            <input type="range" id="volumeSlider" min="0" max="1" step="0.1" value="0.7" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-slate-900 dark:accent-white">
+                            <i data-lucide="volume-2" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                    </div>
+                </div>
+                <!-- ヘルプ -->
+                <button id="helpBtn" class="p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-500 dark:text-slate-400 transition" title="ヘルプ">
+                    <i data-lucide="help-circle" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6 relative">
+
+        <!-- 1. 設定画面 (Setup Screen) -->
+        <section id="setupScreen" class="screen-transition max-w-xl mx-auto flex flex-col gap-6 opacity-100 transform translate-y-0 duration-300">
+            <div class="text-center my-4">
+                <h2 class="text-xl font-bold tracking-tight">タイマーを設定する</h2>
+                <p class="text-sm text-slate-400 dark:text-slate-500 mt-1">時間を選択、または自由に入力してください</p>
+            </div>
+
+            <!-- クイックプリセット -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-900 p-6 rounded-2xl shadow-sm transition-colors">
+                <h3 class="font-bold text-xs tracking-wide text-slate-400 dark:text-slate-500 uppercase flex items-center gap-2 mb-4">
+                    <i data-lucide="bookmark" class="w-4 h-4"></i>
+                    クイックプリセット
+                </h3>
+                <div class="grid grid-cols-3 sm:grid-cols-7 gap-2" id="presetsContainer">
+                    <button data-minutes="1" class="preset-btn group flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-900 dark:hover:border-slate-100 bg-slate-50/50 dark:bg-slate-950/50 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 transition-all text-center">
+                        <span class="text-2xl font-bold digital-font group-hover:scale-105 transition-transform text-slate-900 dark:text-slate-50">1</span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">1分</span>
+                    </button>
+                    <button data-minutes="2" class="preset-btn group flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-900 dark:hover:border-slate-100 bg-slate-50/50 dark:bg-slate-950/50 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 transition-all text-center">
+                        <span class="text-2xl font-bold digital-font group-hover:scale-105 transition-transform text-slate-900 dark:text-slate-50">2</span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">2分</span>
+                    </button>
+                    <button data-minutes="3" class="preset-btn group flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-900 dark:hover:border-slate-100 bg-slate-50/50 dark:bg-slate-950/50 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 transition-all text-center">
+                        <span class="text-2xl font-bold digital-font group-hover:scale-105 transition-transform text-slate-900 dark:text-slate-50">3</span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">3分</span>
+                    </button>
+                    <button data-minutes="5" class="preset-btn group flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-900 dark:hover:border-slate-100 bg-slate-50/50 dark:bg-slate-950/50 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 transition-all text-center">
+                        <span class="text-2xl font-bold digital-font group-hover:scale-105 transition-transform text-slate-900 dark:text-slate-50">5</span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">5分</span>
+                    </button>
+                    <button data-minutes="7" class="preset-btn group flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-900 dark:hover:border-slate-100 bg-slate-50/50 dark:bg-slate-950/50 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 transition-all text-center">
+                        <span class="text-2xl font-bold digital-font group-hover:scale-105 transition-transform text-slate-900 dark:text-slate-50">7</span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">7分</span>
+                    </button>
+                    <button data-minutes="10" class="preset-btn group flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-900 dark:hover:border-slate-100 bg-slate-50/50 dark:bg-slate-950/50 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 transition-all text-center">
+                        <span class="text-2xl font-bold digital-font group-hover:scale-105 transition-transform text-slate-900 dark:text-slate-50">10</span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">10分</span>
+                    </button>
+                    <button data-minutes="15" class="preset-btn group flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-900 dark:hover:border-slate-100 bg-slate-50/50 dark:bg-slate-950/50 hover:bg-slate-100/50 dark:hover:bg-slate-900/50 transition-all text-center">
+                        <span class="text-2xl font-bold digital-font group-hover:scale-105 transition-transform text-slate-900 dark:text-slate-50">15</span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">15分</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- カスタム時間設定 -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-900 p-6 rounded-2xl shadow-sm transition-colors">
+                <h3 class="font-bold text-sm tracking-wide text-slate-400 dark:text-slate-500 uppercase flex items-center gap-2 mb-4">
+                    <i data-lucide="sliders" class="w-4 h-4"></i>
+                    カスタム時間設定
+                </h3>
+
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">タイマー設定</label>
+                            <span class="text-sm font-semibold text-slate-800 dark:text-slate-200 digital-font" id="customTimePreview">00:05:00</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[10px] text-center text-slate-400 mb-1">時間</label>
+                                <input type="number" id="inputHours" min="0" max="23" value="0" class="w-full text-center py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-bold digital-font text-lg focus:ring-1 focus:ring-slate-900 dark:focus:ring-white focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-center text-slate-400 mb-1">分</label>
+                                <input type="number" id="inputMinutes" min="0" max="59" value="5" class="w-full text-center py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-bold digital-font text-lg focus:ring-1 focus:ring-slate-900 dark:focus:ring-white focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-center text-slate-400 mb-1">秒</label>
+                                <input type="number" id="inputSeconds" min="0" max="59" value="0" class="w-full text-center py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-bold digital-font text-lg focus:ring-1 focus:ring-slate-900 dark:focus:ring-white focus:outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- アラーム音の選択 -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">アラーム音</label>
+                        <select id="soundSelect" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-white text-sm transition-all">
+                            <option value="beep">デジタル電子音 (連続ピピピ)</option>
+                            <option value="bell">クリアクリスタル・ベル</option>
+                            <option value="zen">和風の鐘 (深みのある余韻)</option>
+                            <option value="chime">メロディアス・チャイム</option>
+                        </select>
+                    </div>
+
+                    <button id="startCustomBtn" class="w-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 py-3.5 px-4 rounded-xl font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-sm">
+                        <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                        スタート
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. タイマー実行中画面 (Timer Active Screen) -->
+        <section id="timerActiveScreen" class="screen-transition max-w-2xl mx-auto flex flex-col items-center justify-center min-h-[75vh] opacity-0 transform translate-y-8 duration-300 hidden">
+            
+            <!-- 上部ツールバー -->
+            <div class="w-full flex justify-between items-center px-4 mb-4">
+                <button id="backToSetupBtn" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-900 transition-all font-medium text-xs">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    設定に戻る
+                </button>
+                <button id="fullScreenBtn" class="p-2.5 rounded-xl text-slate-400 hover:text-slate-900 dark:hover:text-slate-50 hover:bg-slate-100 dark:hover:bg-slate-900 transition" title="全画面表示">
+                    <i data-lucide="maximize-2" class="w-4.5 h-4.5"></i>
+                </button>
+            </div>
+
+            <!-- サークルビジュアル表示 -->
+            <div class="relative w-72 h-72 sm:w-96 sm:h-96 flex items-center justify-center my-6">
+                <!-- SVG 円形プログレス -->
+                <svg class="w-full h-full transform -rotate-90">
+                    <circle cx="50%" cy="50%" r="44%" stroke="currentColor" stroke-width="4" fill="transparent" class="text-slate-100 dark:text-slate-900" />
+                    <!-- 黒と白のモノトーンカラー進捗バー -->
+                    <circle id="mainProgressCircle" cx="50%" cy="50%" r="44%" stroke="currentColor" stroke-width="6" fill="transparent" stroke-linecap="round" stroke-dasharray="1200" stroke-dashoffset="0" class="text-slate-900 dark:text-white" />
+                </svg>
+
+                <!-- 中央テキスト表示 -->
+                <div class="absolute text-center flex flex-col items-center">
+                    <span id="mainTimeDisplay" class="text-6xl sm:text-7xl font-bold tracking-tighter digital-font leading-none text-slate-900 dark:text-white">05:00</span>
+                    <span id="mainTimerPercentage" class="text-sm text-slate-400 dark:text-slate-500 font-medium mt-3">100.0%</span>
+                </div>
+            </div>
+
+            <!-- 微調整ボタン (－1分、－30秒、＋30秒、＋1分) -->
+            <div class="flex items-center gap-2.5 mb-8">
+                <button data-add-sec="-60" class="adjust-time-btn px-4 py-2 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition">－1分</button>
+                <button data-add-sec="-30" class="adjust-time-btn px-4 py-2 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition">－30秒</button>
+                <button data-add-sec="30" class="adjust-time-btn px-4 py-2 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition">＋30秒</button>
+                <button data-add-sec="60" class="adjust-time-btn px-4 py-2 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition">＋1分</button>
+            </div>
+
+            <!-- コントロールボタン -->
+            <div class="flex items-center gap-4 w-full justify-center max-w-sm">
+                <!-- 通常稼働用の操作エリア -->
+                <div id="normalControls" class="flex items-center justify-center gap-4 w-full">
+                    <!-- リセット -->
+                    <button id="resetMainBtn" class="w-14 h-14 flex items-center justify-center rounded-2xl bg-slate-50 border border-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all active:scale-95" title="リセット">
+                        <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+                    </button>
+                    <!-- スタート / ストップ -->
+                    <button id="toggleMainBtn" class="w-20 h-20 flex items-center justify-center rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 shadow-md transition-all active:scale-95" title="スタート/ストップ">
+                        <i id="mainPlayIcon" data-lucide="play" class="w-9 h-9 fill-current"></i>
+                    </button>
+                </div>
+
+                <!-- アラーム鳴動中専用の巨大な音停止ボタン -->
+                <div id="alarmControls" class="w-full hidden">
+                    <button id="mainStopSoundBtn" class="w-full py-4 px-6 flex items-center justify-center gap-2 rounded-2xl bg-red-100 border border-red-200 text-red-700 hover:bg-red-200 dark:bg-red-950 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-900/50 transition-all font-bold text-base animate-pulse shadow-lg shadow-red-500/10">
+                        <i data-lucide="bell-off" class="w-5 h-5"></i>
+                        音を止める (アラーム停止)
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ヘルプモーダル -->
+    <div id="helpModal" class="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4 hidden">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-150 text-slate-800 dark:text-slate-200">
+            <button id="closeHelpBtn" class="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <h3 class="font-bold text-lg mb-3 flex items-center gap-2">
+                <i data-lucide="help-circle" class="text-slate-900 dark:text-white w-5 h-5"></i>
+                Mono Timer の使い方
+            </h3>
+            <div class="space-y-3.5 text-sm text-slate-600 dark:text-slate-400">
+                <p>無駄な色や装飾を取り去った、極めてシンプルで正確なシングルタイマーアプリです。</p>
+                
+                <div class="space-y-2">
+                    <div class="flex gap-2">
+                        <span class="font-semibold text-slate-900 dark:text-white">1.</span>
+                        <span><strong>時間の設定:</strong> プリセットのボタンを押すか、カスタム時間設定から任意の時間を決定します。</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="font-semibold text-slate-900 dark:text-white">2.</span>
+                        <span><strong>スタートボタン:</strong> スタートボタンを押すと、自動的に大きなタイマーが映る稼働画面に滑らかに切り替わります。</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="font-semibold text-slate-900 dark:text-white">3.</span>
+                        <span><strong>クイック微調整:</strong> 残り時間に応じて、動作中でも「－1分」「－30秒」「＋30秒」「＋1分」ボタンからいつでも微調整ができます。</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="font-semibold text-slate-900 dark:text-white">4.</span>
+                        <span><strong>アラーム停止:</strong> アラーム音鳴動中は、中央に大きく表示される「音を止める」ボタンを押すことで、直ちにアラームを停止させることができます。</span>
+                    </div>
+                </div>
+            </div>
+            <button id="closeHelpBtn2" class="w-full mt-5 bg-slate-900 text-white dark:bg-white dark:text-slate-950 hover:opacity-90 py-2.5 rounded-xl font-medium transition">
+                閉じる
+            </button>
+        </div>
+    </div>
+
+    <!-- 全画面タイマーオーバーレイ -->
+    <div id="fullScreenOverlay" class="fixed inset-0 bg-white text-slate-900 dark:bg-slate-950 dark:text-white z-[200] flex flex-col items-center justify-between p-8 hidden transition-colors duration-300">
+        <!-- フルスクリーン閉じる -->
+        <div class="w-full flex justify-end items-center">
+            <button id="exitFullScreenBtn" class="p-3 rounded-full hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 transition">
+                <i data-lucide="minimize-2" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <!-- 巨大時計表示 -->
+        <div class="flex flex-col items-center justify-center flex-grow w-full">
+            <div class="relative w-72 h-72 sm:w-96 sm:h-96 md:w-[450px] md:h-[450px] flex items-center justify-center">
+                <svg class="w-full h-full transform -rotate-90 absolute">
+                    <circle cx="50%" cy="50%" r="44%" stroke="currentColor" stroke-width="6" fill="transparent" class="text-slate-100 dark:text-slate-800" />
+                    <circle id="fullProgressCircle" cx="50%" cy="50%" r="44%" stroke="currentColor" stroke-width="8" fill="transparent" stroke-linecap="round" stroke-dasharray="1200" stroke-dashoffset="0" class="text-slate-900 dark:text-white" />
+                </svg>
+                <div class="text-center z-10">
+                    <span id="fullTimeDisplay" class="text-7xl sm:text-8xl md:text-9xl font-bold tracking-tight digital-font leading-none">05:00</span>
+                    <div id="fullPercentageDisplay" class="text-sm sm:text-base text-slate-400 dark:text-slate-500 mt-4 tracking-wider">100.0%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- フルスクリーン用コントローラ -->
+        <div class="flex items-center gap-6 justify-center w-full max-w-md pb-6 px-4">
+            <!-- 通常時フルスクリーン用コントローラ -->
+            <div id="fullNormalControls" class="flex items-center gap-6 justify-center w-full">
+                <button id="fullResetBtn" class="w-14 h-14 flex items-center justify-center rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition-all active:scale-95">
+                    <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+                </button>
+                <button id="fullToggleBtn" class="w-20 h-20 flex items-center justify-center rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 shadow-lg transition-all active:scale-95">
+                    <i id="fullPlayIcon" data-lucide="play" class="w-10 h-10 fill-current"></i>
+                </button>
+            </div>
+
+            <!-- アラーム鳴動中フルスクリーン専用の巨大な音停止ボタン -->
+            <div id="fullAlarmControls" class="w-full hidden">
+                <button id="fullStopSoundBtn" class="w-full py-4 px-6 flex items-center justify-center gap-2 rounded-2xl bg-red-600 text-white hover:bg-red-700 transition-all font-bold text-lg animate-pulse shadow-lg shadow-red-500/20">
+                    <i data-lucide="bell-off" class="w-6 h-6"></i>
+                    音を止める (アラーム停止)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- フッター -->
+    <footer class="border-t border-slate-100 dark:border-slate-900 py-4 mt-auto bg-white dark:bg-slate-950 transition-colors">
+        <div class="max-w-5xl mx-auto px-4 text-center text-xs text-slate-400 dark:text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <p>&copy; 2026 Mono Timer. All rights reserved.</p>
+            <p class="flex items-center gap-1">
+                Designed with Monotone Simplicity
+            </p>
+        </div>
+    </footer>
+
+    <!-- アラームカスタム用メッセージバナー（alert代替） -->
+    <div id="messageBanner" class="fixed bottom-6 right-6 bg-slate-900 dark:bg-white text-white dark:text-slate-950 px-5 py-3.5 rounded-2xl shadow-xl z-[300] hidden items-center gap-3 max-w-sm transition-all duration-300 translate-y-10 opacity-0">
+        <div id="messageIcon" class="p-1.5 bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg">
+            <i data-lucide="info" class="w-4 h-4"></i>
+        </div>
+        <div class="flex-grow">
+            <p id="messageText" class="text-xs font-semibold">通知メッセージがここに入ります</p>
+        </div>
+        <button onclick="hideMessage()" class="text-slate-400 dark:text-slate-500 hover:text-slate-505 dark:hover:text-slate-300">
+            <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+    </div>
+
+    <!-- メイン処理ロジック -->
+    <script>
+        // Lucideアイコンの初期化
+        lucide.createIcons();
+
+        // ----------------------------------------------------
+        // Web Audio API によるサウンドシンセサイザー
+        // ----------------------------------------------------
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let volumeNode = audioCtx.createGain();
+        volumeNode.gain.setValueAtTime(0.7, audioCtx.currentTime);
+        volumeNode.connect(audioCtx.destination);
+
+        let activeAlarms = []; // 再生中のオーシレーターなどを追跡
+
+        // アラーム音をシンセサイズ
+        function playSynthesizedAlarm(type) {
+            // 前回の再生をクリーンアップ
+            stopAllSounds();
+
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const startTime = audioCtx.currentTime;
+            
+            if (type === 'beep') {
+                const interval = 0.5; // 各サイクル
+                for (let i = 0; i < 15; i++) {
+                    const cycleStart = startTime + i * interval;
+                    for (let j = 0; j < 3; j++) {
+                        const beepStart = cycleStart + j * 0.12;
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(2000, beepStart);
+                        
+                        gain.gain.setValueAtTime(0, beepStart);
+                        gain.gain.linearRampToValueAtTime(1, beepStart + 0.01);
+                        gain.gain.setValueAtTime(1, beepStart + 0.07);
+                        gain.gain.linearRampToValueAtTime(0, beepStart + 0.08);
+                        
+                        osc.connect(gain);
+                        gain.connect(volumeNode);
+                        
+                        osc.start(beepStart);
+                        osc.stop(beepStart + 0.08);
+                        activeAlarms.push(osc);
+                    }
+                }
+            } 
+            else if (type === 'bell') {
+                for (let i = 0; i < 5; i++) {
+                    const strikeTime = startTime + i * 1.5;
+                    const osc1 = audioCtx.createOscillator();
+                    const osc2 = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+
+                    osc1.type = 'sine';
+                    osc1.frequency.setValueAtTime(880, strikeTime);
+
+                    osc2.type = 'sine';
+                    osc2.frequency.setValueAtTime(1320, strikeTime);
+
+                    gain.gain.setValueAtTime(0, strikeTime);
+                    gain.gain.linearRampToValueAtTime(0.8, strikeTime + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, strikeTime + 1.4);
+
+                    osc1.connect(gain);
+                    osc2.connect(gain);
+                    gain.connect(volumeNode);
+
+                    osc1.start(strikeTime);
+                    osc1.stop(strikeTime + 1.5);
+                    osc2.start(strikeTime);
+                    osc2.stop(strikeTime + 1.5);
+
+                    activeAlarms.push(osc1, osc2);
+                }
+            } 
+            else if (type === 'zen') {
+                for (let i = 0; i < 3; i++) {
+                    const strikeTime = startTime + i * 3.0;
+
+                    const oscBase = audioCtx.createOscillator();
+                    const oscOvertone1 = audioCtx.createOscillator();
+                    const oscOvertone2 = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+
+                    oscBase.type = 'sine';
+                    oscBase.frequency.setValueAtTime(110, strikeTime);
+
+                    oscOvertone1.type = 'triangle';
+                    oscOvertone1.frequency.setValueAtTime(223, strikeTime);
+
+                    oscOvertone2.type = 'sine';
+                    oscOvertone2.frequency.setValueAtTime(331, strikeTime);
+
+                    gain.gain.setValueAtTime(0, strikeTime);
+                    gain.gain.linearRampToValueAtTime(1.0, strikeTime + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, strikeTime + 2.8);
+
+                    oscBase.connect(gain);
+                    oscOvertone1.connect(gain);
+                    oscOvertone2.connect(gain);
+                    gain.connect(volumeNode);
+
+                    oscBase.start(strikeTime);
+                    oscBase.stop(strikeTime + 3.0);
+                    oscOvertone1.start(strikeTime);
+                    oscOvertone1.stop(strikeTime + 3.0);
+                    oscOvertone2.start(strikeTime);
+                    oscOvertone2.stop(strikeTime + 3.0);
+
+                    activeAlarms.push(oscBase, oscOvertone1, oscOvertone2);
+                }
+            }
+            else if (type === 'chime') {
+                const melody = [261.63, 329.63, 293.66, 196.00];
+                const noteDuration = 0.5;
+                const rest = 0.1;
+
+                for (let loop = 0; loop < 3; loop++) {
+                    const loopOffset = startTime + loop * 2.8;
+                    for (let i = 0; i < melody.length; i++) {
+                        const noteStart = loopOffset + i * (noteDuration + rest);
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(melody[i], noteStart);
+
+                        gain.gain.setValueAtTime(0, noteStart);
+                        gain.gain.linearRampToValueAtTime(0.6, noteStart + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, noteStart + noteDuration);
+
+                        osc.connect(gain);
+                        gain.connect(volumeNode);
+
+                        osc.start(noteStart);
+                        osc.stop(noteStart + noteDuration + 0.1);
+                        activeAlarms.push(osc);
+                    }
+                }
+            }
+        }
+
+        function stopAllSounds() {
+            activeAlarms.forEach(source => {
+                try {
+                    source.stop();
+                } catch(e) {}
+            });
+            activeAlarms = [];
+        }
+
+
+        // ----------------------------------------------------
+        // アプリケーション状態
+        // ----------------------------------------------------
+        let theme = 'light'; // デフォルトはライトモード(白)
+
+        // メインタイマーのデフォルト状態
+        let mainTimer = {
+            totalSeconds: 300, // 5分
+            remainingSeconds: 300,
+            status: 'idle',
+            sound: 'beep',
+            lastUpdated: null,
+            timerId: null
+        };
+
+        // UI画面要素
+        const setupScreen = document.getElementById('setupScreen');
+        const timerActiveScreen = document.getElementById('timerActiveScreen');
+        const backToSetupBtn = document.getElementById('backToSetupBtn');
+
+        // 各種設定コントロール
+        const themeToggle = document.getElementById('themeToggle');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const volumeBtn = document.getElementById('volumeBtn');
+        const volumeIcon = document.getElementById('volumeIcon');
+        const helpBtn = document.getElementById('helpBtn');
+        const helpModal = document.getElementById('helpModal');
+        const closeHelpBtn = document.getElementById('closeHelpBtn');
+        const closeHelpBtn2 = document.getElementById('closeHelpBtn2');
+
+        const inputHours = document.getElementById('inputHours');
+        const inputMinutes = document.getElementById('inputMinutes');
+        const inputSeconds = document.getElementById('inputSeconds');
+        const customTimePreview = document.getElementById('customTimePreview');
+        const soundSelect = document.getElementById('soundSelect');
+        const startCustomBtn = document.getElementById('startCustomBtn');
+
+        // タイマービューコントロール
+        const mainTimeDisplay = document.getElementById('mainTimeDisplay');
+        const mainTimerPercentage = document.getElementById('mainTimerPercentage');
+        const mainProgressCircle = document.getElementById('mainProgressCircle');
+        
+        // 操作ボタンエリアの切り替え
+        const normalControls = document.getElementById('normalControls');
+        const alarmControls = document.getElementById('alarmControls');
+        const toggleMainBtn = document.getElementById('toggleMainBtn');
+        const mainPlayIcon = document.getElementById('mainPlayIcon');
+        const resetMainBtn = document.getElementById('resetMainBtn');
+        const mainStopSoundBtn = document.getElementById('mainStopSoundBtn');
+        const fullScreenBtn = document.getElementById('fullScreenBtn');
+
+        // フルスクリーン要素
+        const fullScreenOverlay = document.getElementById('fullScreenOverlay');
+        const exitFullScreenBtn = document.getElementById('exitFullScreenBtn');
+        const fullTimeDisplay = document.getElementById('fullTimeDisplay');
+        const fullPercentageDisplay = document.getElementById('fullPercentageDisplay');
+        const fullProgressCircle = document.getElementById('fullProgressCircle');
+        
+        // フルスクリーン操作ボタンエリアの切り替え
+        const fullNormalControls = document.getElementById('fullNormalControls');
+        const fullAlarmControls = document.getElementById('fullAlarmControls');
+        const fullToggleBtn = document.getElementById('fullToggleBtn');
+        const fullPlayIcon = document.getElementById('fullPlayIcon');
+        const fullResetBtn = document.getElementById('fullResetBtn');
+        const fullStopSoundBtn = document.getElementById('fullStopSoundBtn');
+
+        // メッセージバナー要素
+        const messageBanner = document.getElementById('messageBanner');
+        const messageText = document.getElementById('messageText');
+
+
+        // ----------------------------------------------------
+        // ユーティリティ関数
+        // ----------------------------------------------------
+        
+        function showMessage(text, type = 'info') {
+            messageText.innerText = text;
+            messageBanner.classList.remove('hidden', 'translate-y-10', 'opacity-0');
+            messageBanner.classList.add('flex', 'translate-y-0', 'opacity-100');
+            
+            setTimeout(hideMessage, 5000);
+        }
+
+        function hideMessage() {
+            messageBanner.classList.remove('translate-y-0', 'opacity-100');
+            messageBanner.classList.add('translate-y-10', 'opacity-0');
+            setTimeout(() => {
+                messageBanner.classList.add('hidden');
+            }, 300);
+        }
+
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+
+            const pad = (num) => String(num).padStart(2, '0');
+
+            if (h > 0) {
+                return `${pad(h)}:${pad(m)}:${pad(s)}`;
+            } else {
+                return `${pad(m)}:${pad(s)}`;
+            }
+        }
+
+        function setVolume(val) {
+            volumeNode.gain.setValueAtTime(val, audioCtx.currentTime);
+            if (val == 0) {
+                volumeIcon.setAttribute('data-lucide', 'volume-x');
+            } else if (val < 0.4) {
+                volumeIcon.setAttribute('data-lucide', 'volume-1');
+            } else {
+                volumeIcon.setAttribute('data-lucide', 'volume-2');
+            }
+            lucide.createIcons();
+        }
+
+        // ----------------------------------------------------
+        // アプリテーマの初期化
+        // ----------------------------------------------------
+        themeToggle.addEventListener('click', () => {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                theme = 'light';
+            } else {
+                document.documentElement.classList.add('dark');
+                theme = 'dark';
+            }
+        });
+
+
+        // ----------------------------------------------------
+        // カスタムタイマー設定・イベント
+        // ----------------------------------------------------
+        
+        function updateCustomPreview() {
+            const h = parseInt(inputHours.value) || 0;
+            const m = parseInt(inputMinutes.value) || 0;
+            const s = parseInt(inputSeconds.value) || 0;
+            
+            if (h < 0) inputHours.value = 0;
+            if (m < 0) inputMinutes.value = 0;
+            if (s < 0) inputSeconds.value = 0;
+
+            const total = (h * 3600) + (m * 60) + s;
+            customTimePreview.innerText = formatTime(total);
+        }
+
+        [inputHours, inputMinutes, inputSeconds].forEach(input => {
+            input.addEventListener('input', updateCustomPreview);
+            input.addEventListener('change', () => {
+                if (input.value === '') input.value = 0;
+                updateCustomPreview();
+            });
+        });
+
+        // ----------------------------------------------------
+        // 画面の切り替えロジック
+        // ----------------------------------------------------
+        function showTimerScreen() {
+            setupScreen.classList.add('opacity-0', 'translate-y-4');
+            setTimeout(() => {
+                setupScreen.classList.add('hidden');
+                timerActiveScreen.classList.remove('hidden');
+                setTimeout(() => {
+                    timerActiveScreen.classList.remove('opacity-0', 'translate-y-8');
+                    timerActiveScreen.classList.add('opacity-100', 'translate-y-0');
+                }, 50);
+            }, 300);
+        }
+
+        function showSetupScreen() {
+            timerActiveScreen.classList.add('opacity-0', 'translate-y-8');
+            setTimeout(() => {
+                timerActiveScreen.classList.add('hidden');
+                setupScreen.classList.remove('hidden');
+                setTimeout(() => {
+                    setupScreen.classList.remove('opacity-0', 'translate-y-4');
+                    setupScreen.classList.add('opacity-100', 'translate-y-0');
+                }, 50);
+            }, 300);
+        }
+
+        // プリセットボタンイベント登録
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const minutes = parseInt(btn.getAttribute('data-minutes'));
+                const seconds = minutes * 60;
+                const sound = soundSelect.value;
+
+                setMainTimer(seconds, sound);
+                showTimerScreen();
+                startMainTimer();
+            });
+        });
+
+        // 「タイマーを適用して起動」ボタン
+        startCustomBtn.addEventListener('click', () => {
+            const h = parseInt(inputHours.value) || 0;
+            const m = parseInt(inputMinutes.value) || 0;
+            const s = parseInt(inputSeconds.value) || 0;
+            const total = (h * 3600) + (m * 60) + s;
+
+            if (total <= 0) {
+                showMessage('有効な時間を設定してください！', 'warning');
+                return;
+            }
+
+            setMainTimer(total, soundSelect.value);
+            showTimerScreen();
+            startMainTimer();
+        });
+
+        // 「設定に戻る」ボタン
+        backToSetupBtn.addEventListener('click', () => {
+            stopAllSounds();
+            deactivateAlarmUI();
+            stopMainTimer();
+            showSetupScreen();
+        });
+
+        // ----------------------------------------------------
+        // メインタイマー ロジック
+        // ----------------------------------------------------
+        
+        function setMainTimer(seconds, sound) {
+            stopMainTimer();
+            stopAllSounds();
+            deactivateAlarmUI();
+
+            mainTimer.totalSeconds = seconds;
+            mainTimer.remainingSeconds = seconds;
+            mainTimer.status = 'idle';
+            mainTimer.sound = sound;
+
+            updateMainTimerUI();
+        }
+
+        function updateMainTimerUI() {
+            const timeStr = formatTime(mainTimer.remainingSeconds);
+            mainTimeDisplay.innerText = timeStr;
+            fullTimeDisplay.innerText = timeStr;
+
+            const percent = mainTimer.totalSeconds > 0 
+                ? (mainTimer.remainingSeconds / mainTimer.totalSeconds) * 100 
+                : 0;
+            
+            mainTimerPercentage.innerText = `${percent.toFixed(1)}%`;
+            fullPercentageDisplay.innerText = `${percent.toFixed(1)}%`;
+
+            const circumference = 1200; 
+            const offset = circumference - (percent / 100) * circumference;
+            mainProgressCircle.style.strokeDasharray = circumference;
+            mainProgressCircle.style.strokeDashoffset = offset;
+
+            const fullCircumference = 1200;
+            const fullOffset = fullCircumference - (percent / 100) * fullCircumference;
+            fullProgressCircle.style.strokeDashoffset = fullOffset;
+
+            if (mainTimer.status === 'running') {
+                mainPlayIcon.setAttribute('data-lucide', 'pause');
+                fullPlayIcon.setAttribute('data-lucide', 'pause');
+            } else {
+                mainPlayIcon.setAttribute('data-lucide', 'play');
+                fullPlayIcon.setAttribute('data-lucide', 'play');
+            }
+            lucide.createIcons();
+        }
+
+        function startMainTimer() {
+            if (mainTimer.status === 'running') return;
+
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            mainTimer.status = 'running';
+            mainTimer.lastUpdated = Date.now();
+
+            mainTimer.timerId = setInterval(() => {
+                const now = Date.now();
+                const delta = Math.floor((now - mainTimer.lastUpdated) / 1000);
+                
+                if (delta >= 1) {
+                    mainTimer.remainingSeconds -= delta;
+                    mainTimer.lastUpdated = now - ((now - mainTimer.lastUpdated) % 1000);
+
+                    if (mainTimer.remainingSeconds <= 0) {
+                        mainTimer.remainingSeconds = 0;
+                        triggerMainAlarm();
+                    }
+                    updateMainTimerUI();
+                }
+            }, 200);
+
+            updateMainTimerUI();
+        }
+
+        function stopMainTimer() {
+            if (mainTimer.timerId) {
+                clearInterval(mainTimer.timerId);
+                mainTimer.timerId = null;
+            }
+            mainTimer.status = mainTimer.remainingSeconds <= 0 ? 'finished' : 'paused';
+            updateMainTimerUI();
+        }
+
+        // アラーム鳴動状態のUI有効化
+        function activateAlarmUI() {
+            // 通常のコントロールを隠し、アラーム専用「音を止める」を出す
+            normalControls.classList.add('hidden');
+            alarmControls.classList.remove('hidden');
+
+            fullNormalControls.classList.add('hidden');
+            fullAlarmControls.classList.remove('hidden');
+        }
+
+        // アラーム鳴動状態のUI無効化
+        function deactivateAlarmUI() {
+            normalControls.classList.remove('hidden');
+            alarmControls.classList.add('hidden');
+
+            fullNormalControls.classList.remove('hidden');
+            fullAlarmControls.classList.add('hidden');
+        }
+
+        function triggerMainAlarm() {
+            stopMainTimer();
+            playSynthesizedAlarm(mainTimer.sound);
+            
+            // 「音を止める」用コントロールを前面に出す
+            activateAlarmUI();
+
+            showMessage(`🎉 タイマーの時間が終了しました！`);
+        }
+
+        function resetMainTimer() {
+            stopMainTimer();
+            stopAllSounds();
+            deactivateAlarmUI();
+            
+            mainTimer.remainingSeconds = mainTimer.totalSeconds;
+            mainTimer.status = 'idle';
+            updateMainTimerUI();
+        }
+
+        function adjustMainTime(amount) {
+            const temp = mainTimer.remainingSeconds + amount;
+            if (temp < 0) {
+                mainTimer.remainingSeconds = 0;
+            } else if (temp > 86399) {
+                mainTimer.remainingSeconds = 86399;
+            } else {
+                mainTimer.remainingSeconds = temp;
+                if (mainTimer.remainingSeconds > mainTimer.totalSeconds) {
+                    mainTimer.totalSeconds = mainTimer.remainingSeconds;
+                }
+            }
+            updateMainTimerUI();
+        }
+
+        // 共通の音停止イベント処理
+        function handleStopAlarm() {
+            stopAllSounds();
+            deactivateAlarmUI();
+            resetMainTimer();
+        }
+
+        // イベントバインド
+        toggleMainBtn.addEventListener('click', () => {
+            if (mainTimer.status === 'running') {
+                stopMainTimer();
+            } else {
+                startMainTimer();
+            }
+        });
+
+        resetMainBtn.addEventListener('click', resetMainTimer);
+        
+        // 通常画面の「音を止める」ボタン
+        mainStopSoundBtn.addEventListener('click', handleStopAlarm);
+
+        document.querySelectorAll('.adjust-time-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const seconds = parseInt(btn.getAttribute('data-add-sec'));
+                adjustMainTime(seconds);
+            });
+        });
+
+
+        // ----------------------------------------------------
+        // フルスクリーンモード制御
+        // ----------------------------------------------------
+        fullScreenBtn.addEventListener('click', () => {
+            fullScreenOverlay.classList.remove('hidden');
+            updateMainTimerUI();
+            
+            try {
+                if (document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen();
+                }
+            } catch(e){}
+        });
+
+        function exitFullScreen() {
+            fullScreenOverlay.classList.add('hidden');
+            try {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            } catch(e){}
+            updateMainTimerUI();
+        }
+
+        exitFullScreenBtn.addEventListener('click', exitFullScreen);
+
+        fullToggleBtn.addEventListener('click', () => {
+            if (mainTimer.status === 'running') {
+                stopMainTimer();
+            } else {
+                startMainTimer();
+            }
+            updateMainTimerUI();
+        });
+
+        fullResetBtn.addEventListener('click', resetMainTimer);
+        
+        // フルスクリーン画面用の「音を止める」ボタン
+        fullStopSoundBtn.addEventListener('click', handleStopAlarm);
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement) {
+                fullScreenOverlay.classList.add('hidden');
+            }
+        });
+
+
+        // ----------------------------------------------------
+        // ヘルプ・ダイアログイベント
+        // ----------------------------------------------------
+        helpBtn.addEventListener('click', () => {
+            helpModal.classList.remove('hidden');
+        });
+
+        const closeHelp = () => {
+            helpModal.classList.add('hidden');
+        };
+
+        closeHelpBtn.addEventListener('click', closeHelp);
+        closeHelpBtn2.addEventListener('click', closeHelp);
+        helpModal.addEventListener('click', (e) => {
+            if (e.target === helpModal) closeHelp();
+        });
+
+
+        // ----------------------------------------------------
+        // ボリュームスライダー
+        // ----------------------------------------------------
+        volumeSlider.addEventListener('input', (e) => {
+            setVolume(parseFloat(e.target.value));
+        });
+
+        volumeBtn.addEventListener('click', () => {
+            if (volumeSlider.value > 0) {
+                volumeSlider.dataset.lastVal = volumeSlider.value;
+                volumeSlider.value = 0;
+                setVolume(0);
+            } else {
+                const restored = volumeSlider.dataset.lastVal || 0.7;
+                volumeSlider.value = restored;
+                setVolume(parseFloat(restored));
+            }
+        });
+
+
+        // ----------------------------------------------------
+        // 初期状態ロード処理
+        // ----------------------------------------------------
+        window.addEventListener('load', () => {
+            updateCustomPreview();
+            updateMainTimerUI();
+        });
+
+    </script>
+</body>
+</html>
